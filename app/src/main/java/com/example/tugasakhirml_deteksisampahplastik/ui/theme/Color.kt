@@ -2,7 +2,7 @@ package com.example.tugasakhirml_deteksisampahplastik.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// --- LIGHT MODE PALETTE (Eco-Emerald & River Teal) ---
+// --- LIGHT MODE PALETTE ---
 val EmeraldPrimaryLight = Color(0xFF0D7A5F)
 val OnEmeraldLight = Color(0xFFFFFFFF)
 val EmeraldContainerLight = Color(0xFFCFF7E8)
@@ -18,8 +18,8 @@ val OnLeafTertiaryLight = Color(0xFFFFFFFF)
 val LeafContainerLight = Color(0xFFBFF0B1)
 val OnLeafContainerLight = Color(0xFF002201)
 
-val BackgroundLight = Color(0xFFF3F8F6)      // Hijau-abu sangat tipis agar card putih menonjol
-val SurfaceLight = Color(0xFFFFFFFF)         // Putih bersih untuk permukaan Card
+val BackgroundLight = Color(0xFFF3F8F6)      
+val SurfaceLight = Color(0xFFFFFFFF)
 val SurfaceVariantLight = Color(0xFFE0ECE7)
 val OnSurfaceLight = Color(0xFF131D1A)
 val OnSurfaceVariantLight = Color(0xFF3F4E49)
