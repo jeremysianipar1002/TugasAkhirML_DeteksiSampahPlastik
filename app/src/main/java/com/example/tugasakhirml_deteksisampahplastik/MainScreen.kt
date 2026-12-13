@@ -6,8 +6,13 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -168,12 +173,10 @@ fun MainScreen(viewModel: MainViewModel) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-    
             item {
                 DashboardSummaryCard(history = state.historyList)
             }
 
-            
             item {
                 ScanActionBar(
                     isLoading = state.isLoading,
@@ -182,7 +185,6 @@ fun MainScreen(viewModel: MainViewModel) {
                 )
             }
 
-        
             state.errorMessage?.let { err ->
                 item {
                     Surface(
@@ -212,18 +214,24 @@ fun MainScreen(viewModel: MainViewModel) {
                 }
             }
 
-            
             item {
-                when {
-                    state.isLoading -> ScanningLoadingCard()
-                    state.currentBitmap != null && state.predictedLabel != null -> {
-                        LatestResultCard(state = state)
+                AnimatedContent(
+                    targetState = Triple(state.isLoading, state.resultAnimationKey, state.currentBitmap != null),
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(350)) +
+                            slideInVertically(animationSpec = tween(350)) { it / 12 }) togetherWith
+                            fadeOut(animationSpec = tween(200))
+                    },
+                    label = "viewportTransition",
+                ) { (isLoading, _, hasBitmap) ->
+                    when {
+                        isLoading -> ScanningLoadingCard(state = state)
+                        hasBitmap && state.predictedLabel != null -> LatestResultCard(state = state)
+                        else -> EmptyViewfinderCard()
                     }
-                    else -> EmptyViewfinderCard()
                 }
             }
 
-            
             item {
                 Row(
                     modifier = Modifier
@@ -260,7 +268,6 @@ fun MainScreen(viewModel: MainViewModel) {
                 }
             }
 
-          
             if (state.historyList.isEmpty()) {
                 item {
                     EmptyHistoryCard()
@@ -491,17 +498,23 @@ fun EmptyViewfinderCard() {
 }
 
 @Composable
-fun ScanningLoadingCard() {
+fun ScanningLoadingCard(state: DetectionUiState) {
+    val animatedStepProgress by animateFloatAsState(
+        targetValue = state.loadingProgress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 300),
+        label = "scanStepProgress",
+    )
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(32.dp),
+                .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CircularProgressIndicator(
@@ -514,11 +527,23 @@ fun ScanningLoadingCard() {
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                text = "Ekstraksi fitur MobileNetV2 & klasifikasi SVM",
+                text = state.loadingStep.ifEmpty { "Memproses model hybrid..." },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            LinearProgressIndicator(
+                progress = { animatedStepProgress },
+                modifier = Modifier
+                    .fillMaxWidth(0.75f)
+                    .height(8.dp)
+                    .clip(CircleShape),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primaryContainer,
+                strokeCap = StrokeCap.Round,
             )
         }
     }
@@ -545,7 +570,6 @@ fun LatestResultCard(state: DetectionUiState) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            
             state.currentBitmap?.let { bmp ->
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Image(
@@ -588,7 +612,6 @@ fun LatestResultCard(state: DetectionUiState) {
 
             Spacer(Modifier.height(16.dp))
 
-            
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -615,7 +638,11 @@ fun LatestResultCard(state: DetectionUiState) {
                         color = statusColor,
                     )
                     Text(
-                        text = "Confidence",
+                        text = if (state.inferenceTimeMs > 0L) {
+                            "Confidence • ${state.inferenceTimeMs} ms"
+                        } else {
+                            "Confidence"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -635,7 +662,6 @@ fun LatestResultCard(state: DetectionUiState) {
                 strokeCap = StrokeCap.Round,
             )
 
-            
             if (state.classScores.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
