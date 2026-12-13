@@ -148,7 +148,7 @@ fun MainScreen(viewModel: MainViewModel) {
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "RiverPlastic AI",
+                                text = "River Guard",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
