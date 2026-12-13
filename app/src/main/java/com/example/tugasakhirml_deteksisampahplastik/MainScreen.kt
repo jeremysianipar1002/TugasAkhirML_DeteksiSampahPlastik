@@ -6,11 +6,15 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,21 +25,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,13 +64,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.example.tugasakhirml_deteksisampahplastik.ui.theme.AlertPlasticRed
+import com.example.tugasakhirml_deteksisampahplastik.ui.theme.SafeRiverGreen
 import java.io.File
 import java.util.Locale
 
@@ -98,24 +121,42 @@ fun MainScreen(viewModel: MainViewModel) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            text = "Dashboard Deteksi Sampah",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "MobileNetV2 + SVM Classifier",
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Eco,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "RiverPlastic AI",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Text(
+                                text = "MobileNetV2 • SVM Hybrid Vision",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
@@ -123,99 +164,117 @@ fun MainScreen(viewModel: MainViewModel) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp),
+                .padding(paddingValues),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item { DashboardSummaryCard(history = state.historyList) }
-
+    
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Button(
-                        onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                        modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = "Kamera")
-                        Spacer(Modifier.width(8.dp))
-                        Text("Foto Kamera")
-                    }
+                DashboardSummaryCard(history = state.historyList)
+            }
 
-                    OutlinedButton(
-                        onClick = { galleryLauncher.launch("image/*") },
-                        modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(12.dp),
+            
+            item {
+                ScanActionBar(
+                    isLoading = state.isLoading,
+                    onCameraClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    onGalleryClick = { galleryLauncher.launch("image/*") },
+                )
+            }
+
+        
+            state.errorMessage?.let { err ->
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.3f)),
                     ) {
-                        Icon(Icons.Default.PhotoLibrary, contentDescription = "Galeri")
-                        Spacer(Modifier.width(8.dp))
-                        Text("Unggah Foto")
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = err,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
             }
 
+            
             item {
-                if (state.isLoading) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator()
-                                Spacer(Modifier.height(12.dp))
-                                Text("Menganalisis citra sampah...")
-                            }
-                        }
+                when {
+                    state.isLoading -> ScanningLoadingCard()
+                    state.currentBitmap != null && state.predictedLabel != null -> {
+                        LatestResultCard(state = state)
                     }
-                } else if ((state.currentBitmap != null) && (state.predictedLabel != null)) {
-                    LatestResultCard(state = state)
+                    else -> EmptyViewfinderCard()
                 }
+            }
 
-                state.errorMessage?.let { err ->
-                    Spacer(Modifier.height(8.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                        ),
+            
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Riwayat Pemindaian",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
-                            text = err,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(12.dp),
+                            text = "${state.historyList.size} Data",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
             }
 
-            item {
-                Text(
-                    text = "Histori Deteksi (${state.historyList.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
+          
             if (state.historyList.isEmpty()) {
                 item {
-                    Text(
-                        text = "Belum ada riwayat deteksi. Ambil foto atau unggah gambar untuk memulai.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.Gray,
-                    )
+                    EmptyHistoryCard()
                 }
             } else {
                 items(state.historyList, key = DetectionHistoryItem::id) { item ->
-                    HistoryItemCard(item = item) {
-                        viewModel.deleteHistoryItem(item.id)
-                    }
+                    HistoryItemCard(
+                        item = item,
+                        onDelete = { viewModel.deleteHistoryItem(item.id) },
+                    )
                 }
             }
+
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }
@@ -230,138 +289,430 @@ fun DashboardSummaryCard(history: List<DetectionHistoryItem>) {
     }
     val trashDetectedCount = history.count { !WasteLabels.isClean(it.label) }
 
+    val gradientBrush = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFF0A6850),
+            Color(0xFF147A74),
+        ),
+    )
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradientBrush)
+                .padding(18.dp),
         ) {
-            StatColumn("Total Deteksi", totalScan.toString())
-            StatColumn("Sampah Terdeteksi", trashDetectedCount.toString())
-            StatColumn("Rata-rata Akurasi", String.format(Locale.US, "%.1f%%", avgAccuracy))
+            Column {
+                Text(
+                    text = "RINGKASAN PEMANTAUAN SUNGAI",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatColumn(
+                        title = "Total Scan",
+                        value = totalScan.toString(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(36.dp)
+                            .background(Color.White.copy(alpha = 0.25f)),
+                    )
+                    StatColumn(
+                        title = "Sampah Plastik",
+                        value = trashDetectedCount.toString(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(36.dp)
+                            .background(Color.White.copy(alpha = 0.25f)),
+                    )
+                    StatColumn(
+                        title = "Rata-rata Akurasi",
+                        value = String.format(Locale.US, "%.1f%%", avgAccuracy),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-fun StatColumn(title: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+fun StatColumn(title: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.headlineMedium,
+            color = Color.White,
         )
-        Text(text = title, style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+fun ScanActionBar(
+    isLoading: Boolean,
+    onCameraClick: () -> Unit,
+    onGalleryClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Button(
+            onClick = onCameraClick,
+            enabled = !isLoading,
+            modifier = Modifier
+                .weight(1f)
+                .height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CameraAlt,
+                contentDescription = "Kamera",
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Ambil Foto",
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+
+        FilledTonalButton(
+            onClick = onGalleryClick,
+            enabled = !isLoading,
+            modifier = Modifier
+                .weight(1f)
+                .height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PhotoLibrary,
+                contentDescription = "Galeri",
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Pilih Galeri",
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+fun EmptyViewfinderCard() {
+    val dashColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawRoundRect(
+                    color = dashColor,
+                    style = Stroke(
+                        width = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f), 0f),
+                    ),
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                )
+            },
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(64.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.ImageSearch,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "Siap Memindai Area Sungai",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Ambil foto permukaan air secara langsung atau unggah dari galeri untuk mendeteksi jenis sampah plastik.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+fun ScanningLoadingCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 3.5.dp,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Menganalisis Citra Sungai...",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Ekstraksi fitur MobileNetV2 & klasifikasi SVM",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
 @Composable
 fun LatestResultCard(state: DetectionUiState) {
     val isClean = WasteLabels.isClean(state.predictedLabel)
-    val badgeColor = if (isClean) Color(0xFF2E7D32) else Color(0xFFC62828)
+    val statusColor = if (isClean) SafeRiverGreen else AlertPlasticRed
+    val statusIcon = if (isClean) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber
+    val statusTagText = if (isClean) "Area Bersih" else "Sampah Terdeteksi"
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = (state.confidenceScore / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 650),
+        label = "confidenceProgress",
+    )
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Hasil Deteksi Terbaru",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(12.dp))
-
+            
             state.currentBitmap?.let { bmp ->
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Gambar Terdeteksi",
-                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Crop,
-                )
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Gambar Terdeteksi",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(230.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp),
+                        shape = CircleShape,
+                        color = statusColor,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = statusIcon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = statusTagText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                            )
+                        }
+                    }
+                }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
 
+            
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(color = badgeColor.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = WasteLabels.wasteGroup(state.predictedLabel).uppercase(Locale.getDefault()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = state.predictedLabel?.let(WasteLabels::displayName) ?: "-",
-                        color = badgeColor,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
-                Text(
-                    text = "Akurasi: ${String.format(Locale.US, "%.2f%%", state.confidenceScore)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = String.format(Locale.US, "%.1f%%", state.confidenceScore),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = statusColor,
+                    )
+                    Text(
+                        text = "Confidence",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Jenis: ${WasteLabels.wasteGroup(state.predictedLabel)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(12.dp))
 
-            Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(
-                progress = { (state.confidenceScore / 100f).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                color = badgeColor,
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape),
+                color = statusColor,
+                trackColor = statusColor.copy(alpha = 0.15f),
+                strokeCap = StrokeCap.Round,
             )
 
+            
             if (state.classScores.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(14.dp))
+
                 Text(
-                    text = "Klasifikasi Semua Kategori",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    text = "Distribusi Probabilitas Kelas",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(8.dp))
-                state.classScores.forEach { (rawClass, percent) ->
-                    val displayLabel = WasteLabels.displayName(rawClass)
-                    val isTopClass = rawClass == state.predictedLabel
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = displayLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = if (isTopClass) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier.weight(1f),
-                        )
-                        LinearProgressIndicator(
-                            progress = { (percent / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .width(110.dp)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                            color = if (isTopClass) badgeColor else MaterialTheme.colorScheme.secondary,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.1f%%", percent),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isTopClass) FontWeight.Bold else FontWeight.Normal,
-                        )
+                Spacer(Modifier.height(10.dp))
+
+                val sortedScores = remember(state.classScores) {
+                    state.classScores.sortedByDescending { it.second }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    sortedScores.forEach { (rawClass, percent) ->
+                        val displayLabel = WasteLabels.displayName(rawClass)
+                        val isTopClass = rawClass == state.predictedLabel
+                        val barColor = if (isTopClass) statusColor else MaterialTheme.colorScheme.secondary
+
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = displayLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isTopClass) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (isTopClass) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                                Text(
+                                    text = String.format(Locale.US, "%.1f%%", percent),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isTopClass) statusColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { (percent / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(CircleShape),
+                                color = barColor,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                strokeCap = StrokeCap.Round,
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun EmptyHistoryCard() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Text(
+            text = "Belum ada riwayat pemindaian tersimpan. Hasil deteksi kamera maupun galeri akan otomatis muncul di sini.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(20.dp),
+        )
     }
 }
 
@@ -371,21 +722,44 @@ fun HistoryItemCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
         val file = File(item.imagePath)
         if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
     }
+    val isClean = WasteLabels.isClean(item.label)
+    val accentColor = if (isClean) SafeRiverGreen else AlertPlasticRed
 
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
                     contentDescription = item.label,
-                    modifier = Modifier.size(68.dp).clip(RoundedCornerShape(8.dp)),
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
-                Box(modifier = Modifier.size(68.dp).clip(RoundedCornerShape(8.dp)).background(Color.LightGray))
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Eco,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             Spacer(Modifier.width(12.dp))
@@ -393,19 +767,48 @@ fun HistoryItemCard(item: DetectionHistoryItem, onDelete: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = WasteLabels.displayName(item.label),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = accentColor.copy(alpha = 0.14f),
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "%.1f%%", item.confidence),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "${WasteLabels.wasteGroup(item.label)} • ${item.source}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${WasteLabels.wasteGroup(item.label)} • ${String.format(Locale.US, "%.2f%%", item.confidence)} • ${item.source}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = item.timestamp,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
                 )
-                Text(text = item.timestamp, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
 
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Hapus Histori", tint = Color.Gray)
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "Hapus Histori",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
