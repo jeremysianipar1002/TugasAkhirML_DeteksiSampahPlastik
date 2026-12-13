@@ -4,11 +4,13 @@ import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,9 +27,13 @@ import java.util.UUID
 
 data class DetectionUiState(
     val isLoading: Boolean = false,
+    val loadingStep: String = "",
+    val loadingProgress: Float = 0f,
     val currentBitmap: Bitmap? = null,
     val predictedLabel: String? = null,
     val confidenceScore: Float = 0f,
+    val inferenceTimeMs: Long = 0L,
+    val resultAnimationKey: Int = 0,
     val classScores: List<Pair<String, Float>> = emptyList(),
     val historyList: List<DetectionHistoryItem> = emptyList(),
     val errorMessage: String? = null,
@@ -51,20 +57,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun processImageUri(uri: Uri, source: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    loadingStep = "Memuat & menyesuaikan ukuran citra...",
+                    loadingProgress = 0.25f,
+                    errorMessage = null,
+                )
+            }
+
             try {
                 val bitmap = BitmapLoader.loadFromUri(getApplication(), uri)
                 if (bitmap == null) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            loadingStep = "",
+                            loadingProgress = 0f,
                             errorMessage = "Gagal memuat gambar.",
                         )
                     }
                     return@launch
                 }
 
+                
+                delay(220)
+                _uiState.update {
+                    it.copy(
+                        loadingStep = "Ekstraksi fitur visual MobileNetV2...",
+                        loadingProgress = 0.62f,
+                    )
+                }
+
+                val startTime = SystemClock.elapsedRealtime()
                 val (topLabel, rawConfidence, allScores) = classifier.classify(bitmap)
+                val elapsedMs = SystemClock.elapsedRealtime() - startTime
+
+                
+                _uiState.update {
+                    it.copy(
+                        loadingStep = "Klasifikasi margin hyperplane SVM...",
+                        loadingProgress = 0.92f,
+                    )
+                }
+                delay(180)
+
                 val topConfidence = rawConfidence * 100f
                 val classPercentages = allScores.map { (label, score) -> label to (score * 100f) }
 
@@ -86,9 +123,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     updatedHistory = listOf(newItem) + state.historyList
                     state.copy(
                         isLoading = false,
+                        loadingStep = "",
+                        loadingProgress = 1f,
                         currentBitmap = bitmap,
                         predictedLabel = topLabel,
                         confidenceScore = topConfidence,
+                        inferenceTimeMs = elapsedMs,
+                        resultAnimationKey = state.resultAnimationKey + 1,
                         classScores = classPercentages,
                         historyList = updatedHistory,
                     )
@@ -99,6 +140,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        loadingStep = "",
+                        loadingProgress = 0f,
                         errorMessage = "Memori perangkat penuh saat memproses model ML.",
                     )
                 }
@@ -107,10 +150,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        loadingStep = "",
+                        loadingProgress = 0f,
                         errorMessage = "Error deteksi: ${e.message}",
                     )
                 }
             }
+        }
+    }
+
+    fun clearCurrentResult() {
+        _uiState.update {
+            it.copy(
+                currentBitmap = null,
+                predictedLabel = null,
+                confidenceScore = 0f,
+                inferenceTimeMs = 0L,
+                classScores = emptyList(),
+                errorMessage = null,
+            )
         }
     }
 
@@ -162,23 +220,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadHistory() {
-        val raw = prefs.getString("history_json", null) ?: return
-        val jsonArray = JSONArray(raw)
-        val items = mutableListOf<DetectionHistoryItem>()
-        for (i in 0 until jsonArray.length()) {
-            val obj = jsonArray.getJSONObject(i)
-            items.add(
-                DetectionHistoryItem(
-                    id = obj.getString("id"),
-                    imagePath = obj.getString("imagePath"),
-                    label = obj.getString("label"),
-                    confidence = obj.getDouble("confidence").toFloat(),
-                    timestamp = obj.getString("timestamp"),
-                    source = obj.optString("source", "Galeri"),
-                ),
-            )
+        viewModelScope.launch(Dispatchers.IO) {
+            val raw = prefs.getString("history_json", null) ?: return@launch
+            val jsonArray = JSONArray(raw)
+            val items = mutableListOf<DetectionHistoryItem>()
+            for (i in 0 until jsonArray.length()) {
+                val obj = jsonArray.getJSONObject(i)
+                items.add(
+                    DetectionHistoryItem(
+                        id = obj.getString("id"),
+                        imagePath = obj.getString("imagePath"),
+                        label = obj.getString("label"),
+                        confidence = obj.getDouble("confidence").toFloat(),
+                        timestamp = obj.getString("timestamp"),
+                        source = obj.optString("source", "Galeri"),
+                    ),
+                )
+            }
+            _uiState.update { it.copy(historyList = items) }
         }
-        _uiState.update { it.copy(historyList = items) }
     }
 
     override fun onCleared() {
